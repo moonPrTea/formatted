@@ -9,11 +9,12 @@ import {
   escapeHtml as esc,
 } from '../../packages/ui/services/dom.js';
 import {
-  progressAchievements,
-  recentProgress,
-  summarizeProgress,
-} from './stores/progress.js';
-import {renderHistoryTable, formatProgressDate} from './pages/progress.js';
+  renderProgressPage,
+  renderProgressHistory,
+  formatProgressDate,
+} from './pages/progress.js';
+import {renderQuizPage} from './pages/quiz.js';
+import {renderIcon as icon} from './components/icon-markup.js';
 import {
   normalizationView,
   updateNormalizationFiles,
@@ -51,14 +52,13 @@ import {
   checklist,
   sourceFiles,
 } from '../../packages/practice/src/generator.js';
-import {FORMULA_SCOPE} from './services/formula-questions.js';
 import {
   AI_MODEL,
   validateAiTheme,
 } from '../../packages/practice/src/ai-theme.js';
 import {calcLesson} from '../../packages/practice/src/calc-lesson.js';
 import {toCsv} from '../../packages/practice/src/csv.js';
-import {questions, topics, makeQuiz} from './services/quiz.js';
+import {makeQuiz} from './services/quiz.js';
 import {
   startSession,
   finishSession,
@@ -100,45 +100,6 @@ try {
   storageWarning =
     'Сохранение повреждено или недоступно. Открыт чистый экран. Старое сохранение будет заменено после первого действия; для восстановления сначала сохрани копию профиля приложения.';
 }
-
-const icons: Record<string, string> = {
-  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/>',
-  layers:
-    '<path d="m12 3 10 5-10 5L2 8Z"/><path d="m2 12 10 5 10-5M2 16l10 5 10-5"/>',
-  database:
-    '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>',
-  quiz: '<path d="m13 2-9 12h7l-1 8 10-13h-7Z"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  chart: '<path d="M4 4v16h16M8 16v-4m4 4V7m4 9v-6"/>',
-  arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
-  chevron: '<path d="m9 6 6 6-6 6"/>',
-  check: '<path d="m5 12 4 4L19 6"/>',
-  close: '<path d="m6 6 12 12M6 18 18 6"/>',
-  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
-  shuffle:
-    '<path d="M19 8a7 7 0 0 0-12-2L4 9m0-5v5h5M5 16a7 7 0 0 0 12 2l3-3m0 5v-5h-5"/>',
-  book: '<path d="M12 5c-3-3-8-2-10-1v15c3-1 7-2 10 1 3-3 7-2 10-1V4c-2-1-7-2-10 1Zm0 0v15"/>',
-  bag: '<path d="M4 7h16l1 14H3ZM8 8V6a4 4 0 0 1 8 0v2"/>',
-  lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
-  file: '<path d="M14 2H5v20h14V7ZM14 2v6h5M8 12h8m-8 4h8"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9 8a3 3 0 0 1 6 1c0 2-3 2-3 5m0 3h.01"/>',
-  globe:
-    '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
-  medal: '<circle cx="12" cy="9" r="6"/><path d="m8 14-2 8 6-3 6 3-2-8"/>',
-};
-const icon = (name: string, cls = '') =>
-  html`<svg
-    class="icon ${cls}"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.6"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    ${icons[name] ?? icons.file}
-  </svg>`;
 
 const active = () => state.session?.status === 'running';
 const label: Record<View, string> = {
@@ -194,7 +155,7 @@ function shell(content: string) {
     platform: window.desktop?.platform ?? 'browser',
     canOpenSheets: !!window.desktop && !active(),
     dashboard: {
-      history: historyTable(3),
+      history: renderProgressHistory(state, 3),
     },
   });
 }
@@ -647,132 +608,6 @@ async function proposeTheme() {
   }
 }
 
-function quizView() {
-  const quiz = state.quiz;
-  if (!quiz)
-    return html`${heading('', 'Блиц', '')}
-      <div class="quiz-intro panel">
-        <h2>Проверим знания</h2>
-        <p>До 8 вопросов с разбором ответов</p>
-        <form id="quiz-form">
-          <label
-            >Тема<select name="topic">
-              <option>Все темы</option>
-              ${topics.map(t => html`<option>${t}</option>`).join('')}
-            </select></label
-          ><button class="button primary" type="submit">
-            Начать викторину
-          </button>
-        </form>
-        <details class="quiz-help">
-          <summary>О вопросах и подсказках</summary>
-          <p>
-            ${questions.length} вопроса в базе. Подсказки доступны;
-            самостоятельные ответы отмечаются отдельно.
-          </p>
-          <p class="formula-scope">${FORMULA_SCOPE}</p>
-        </details>
-      </div>`;
-  if (quiz.completed) {
-    const correct = quiz.answers.filter(a => a.correct).length;
-    const independent = quiz.answers.filter(a => a.correct && !a.hint).length;
-    return html`${heading('ЕЩЁ ОДИН ШАГ ВПЕРЁД', 'Блиц завершён', 'Правильный ответ важен. Понимание причины - ещё важнее.')}
-      <section class="panel result-hero">
-        <div class="result-score">
-          ${correct}<span> / ${quiz.questions.length}</span>
-        </div>
-        <h2>
-          ${correct === quiz.questions.length ? 'Отличный результат' : 'Есть что закрепить'}
-        </h2>
-        <p>
-          Самостоятельно верных: ${independent}. С подсказкой:
-          ${quiz.answers.filter(a => a.hint).length}
-        </p>
-        <div class="actions">
-          ${button('new-quiz', 'Новый блиц', 'primary')}${button('view-generator', 'Перейти к практике', 'secondary')}
-        </div>
-      </section>
-      <div class="section-heading"><h2>Разбор вопросов</h2></div>
-      <div class="review-list">
-        ${quiz.questions
-          .map(
-            (q, i) =>
-              html`<article class="panel review-item">
-                ${icon(quiz.answers[i].correct ? 'check' : 'close', quiz.answers[i].correct ? 'green-text' : 'orange-text')}
-                <div>
-                  <h3>${esc(q.question)}</h3>
-                  <p>Твой ответ: ${esc(q.options[quiz.answers[i].choice])}</p>
-                  <p class="bright">${esc(q.explanation)}</p>
-                </div>
-              </article>`,
-          )
-          .join('')}
-      </div>`;
-  }
-  const index = quiz.answers.length;
-  const q = quiz.questions[index];
-  const pending = quiz.pending;
-  return html`${heading('ТРЕНИРУЕМ ПОНИМАНИЕ', 'Блиц-викторина', 'Думай о смысле данных. Не торопись.')}
-    <section class="panel quiz-card">
-      <div class="quiz-meta">
-        <span class="pill subtle">${q.topic}</span
-        ><span
-          >Вопрос ${index + 1}
-          <span class="muted">/ ${quiz.questions.length}</span></span
-        >
-      </div>
-      <progress
-        aria-label="Прогресс викторины"
-        max="${quiz.questions.length}"
-        value="${index}"
-      ></progress>
-      <h2>${esc(q.question)}</h2>
-      <div class="answer-options">
-        ${q.options.map((option, i) => html`<button class="answer ${pending ? (i === q.correct ? 'correct' : pending.choice === i ? 'incorrect' : '') : ''}" data-action="answer" data-choice="${i}" ${pending ? 'disabled' : ''}><span class="answer-letter">${String.fromCharCode(65 + i)}</span><span>${esc(option)}</span>${pending && i === q.correct ? icon('check') : ''}</button>`).join('')}
-      </div>
-      ${
-        pending
-          ? html`<div
-              class="feedback ${pending.correct ? 'success' : 'try-again'}"
-            >
-              <strong
-                >${pending.correct ? 'Верно. Вот почему:' : 'Разберём, почему иначе:'}</strong
-              >
-              <p>${esc(q.explanation)}</p>
-            </div>`
-          : quiz.hint
-            ? html`<div class="hint-box">
-                ${icon('help')}
-                <p>${esc(q.hint)}</p>
-              </div>`
-            : ''
-      }
-      <div class="quiz-footer">
-        ${
-          !pending
-            ? button(
-                'hint',
-                `${icon('help')} Подсказка`,
-                'ghost',
-                quiz.hint ? 'disabled' : '',
-              )
-            : '<span class="small-note">Знание закрепляется через объяснение</span>'
-        }
-        ${
-          pending
-            ? button(
-                'next-question',
-                index + 1 === quiz.questions.length
-                  ? 'Завершить блиц'
-                  : 'Следующий вопрос',
-                'primary',
-              )
-            : '<span class="small-note">Выбери один ответ</span>'
-        }
-      </div>
-    </section>`;
-}
-
 function practice() {
   const session = state.session;
   if (!session)
@@ -955,55 +790,6 @@ function report(session: PracticeSession, data: Dataset) {
     </section>`;
 }
 
-function historyTable(limit = 100) {
-  return renderHistoryTable(recentProgress(state, limit), icon, {
-    title: 'Здесь начнётся твоя история',
-    description: 'Пройди первый блиц или закончи практическую попытку',
-  });
-}
-
-function history() {
-  const summary = summarizeProgress(state);
-  const achievements = progressAchievements(state);
-  return html`${heading('НЕ ТОЛЬКО ЦИФРЫ', 'Твой прогресс', 'Отмечаем практику и самостоятельность. Не выдаём активность за освоение.')}
-    <div class="achievement-grid">
-      ${achievements
-        .map(
-          ({name, description, icon: iconName, value, goal}) =>
-            html`<article
-              class="panel achievement ${value === goal ? 'earned' : ''}"
-            >
-              <div class="badge-art">${icon(iconName)}</div>
-              <div class="achievement-copy">
-                <div class="achievement-title">
-                  <h3>${name}</h3>
-                  <span class="achievement-status"
-                    >${value === goal ? `${icon('check')} Открыто` : `${value} / ${goal}`}</span
-                  >
-                </div>
-                <p>${description}</p>
-                <progress
-                  aria-label="${name}"
-                  value="${value}"
-                  max="${goal}"
-                ></progress>
-              </div>
-            </article>`,
-        )
-        .join('')}
-    </div>
-    <div class="section-heading">
-      <div>
-        <h2>История занятий</h2>
-        <p>
-          ${summary.answered} ответов в завершённых блицах, ${state.exports}
-          сохранений учебных файлов
-        </p>
-      </div>
-    </div>
-    ${historyTable()}`;
-}
-
 let stopObserving: (() => void) | undefined;
 
 function render() {
@@ -1024,9 +810,9 @@ function render() {
     {
       home,
       generator,
-      quiz: quizView,
+      quiz: () => renderQuizPage(state.quiz),
       practice,
-      history,
+      history: () => renderProgressPage(state),
       lesson: () => renderCalcLesson(lessonStep, lessonAnswer),
       workbook: () =>
         renderWorkbookPage({

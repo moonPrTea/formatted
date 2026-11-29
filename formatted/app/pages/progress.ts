@@ -1,5 +1,13 @@
 import {escapeHtml, html} from '../../../packages/ui/services/dom.js';
-import type {ProgressEntry} from '../stores/progress.js';
+import {
+  progressAchievements,
+  recentProgress,
+  summarizeProgress,
+  type ProgressEntry,
+  type ProgressHistory,
+} from '../stores/progress.js';
+import {renderIcon as icon} from '../components/icon-markup.js';
+import {renderPageHeading as heading} from '../components/page-markup.js';
 
 interface EmptyHistoryMessage {
   title: string;
@@ -77,4 +85,55 @@ export function renderHistoryTable(
       </table>
     </div>
   </div>`;
+}
+
+export function renderProgressHistory(progress: ProgressHistory, limit = 100) {
+  return renderHistoryTable(recentProgress(progress, limit), icon, {
+    title: 'Здесь начнётся твоя история',
+    description: 'Пройди первый блиц или закончи практическую попытку',
+  });
+}
+
+export function renderProgressPage(
+  progress: ProgressHistory & {exports: number},
+) {
+  const summary = summarizeProgress(progress);
+  const achievements = progressAchievements(progress);
+  return html`${heading('НЕ ТОЛЬКО ЦИФРЫ', 'Твой прогресс', 'Отмечаем практику и самостоятельность. Не выдаём активность за освоение.')}
+    <div class="achievement-grid">
+      ${achievements
+        .map(
+          ({name, description, icon: iconName, value, goal}) =>
+            html`<article
+              class="panel achievement ${value === goal ? 'earned' : ''}"
+            >
+              <div class="badge-art">${icon(iconName)}</div>
+              <div class="achievement-copy">
+                <div class="achievement-title">
+                  <h3>${name}</h3>
+                  <span class="achievement-status"
+                    >${value === goal ? `${icon('check')} Открыто` : `${value} / ${goal}`}</span
+                  >
+                </div>
+                <p>${description}</p>
+                <progress
+                  aria-label="${name}"
+                  value="${value}"
+                  max="${goal}"
+                ></progress>
+              </div>
+            </article>`,
+        )
+        .join('')}
+    </div>
+    <div class="section-heading">
+      <div>
+        <h2>История занятий</h2>
+        <p>
+          ${summary.answered} ответов в завершённых блицах, ${progress.exports}
+          сохранений учебных файлов
+        </p>
+      </div>
+    </div>
+    ${renderProgressHistory(progress)}`;
 }
