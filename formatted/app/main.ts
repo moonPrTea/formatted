@@ -20,6 +20,14 @@ import {
   checkNormalizationForm,
 } from './pages/normalization.js';
 import {environmentView} from './pages/environment.js';
+import {renderCalcLesson} from './pages/calc-lesson.js';
+import {renderWorkbookPage} from './pages/workbook.js';
+import {
+  formatCaption as caption,
+  renderActionButton as button,
+  renderPageHeading as heading,
+} from './components/page-markup.js';
+
 import type {
   AppState,
   AiTheme,
@@ -132,7 +140,6 @@ const icon = (name: string, cls = '') =>
     ${icons[name] ?? icons.file}
   </svg>`;
 
-const caption = (text: string) => String(text).replace(/\.\s*$/, '');
 const active = () => state.session?.status === 'running';
 const label: Record<View, string> = {
   home: 'Главная',
@@ -146,10 +153,6 @@ const label: Record<View, string> = {
 };
 const navigation: View[] = [];
 let navigationIndex = -1;
-const button = (action: string, text: string, kind = '', extra = '') =>
-  html`<button class="button ${kind}" data-action="${action}" ${extra}>
-    ${text}
-  </button>`;
 
 const freshSeed = () =>
   `F-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase()}`;
@@ -194,148 +197,6 @@ function shell(content: string) {
       history: historyTable(3),
     },
   });
-}
-
-function lessonView() {
-  const step = calcLesson.steps[lessonStep];
-  const rows = calcLesson.rows.map(row =>
-    row.map((value, col) => (lessonStep && col === 2 ? value.trim() : value)),
-  );
-  return html`${heading('ПРАКТИКА С ПОЯСНЕНИЯМИ', calcLesson.title, 'Один небольшой файл, семь шагов. Только приёмы из памятки преподавателя')}
-    <div class="lesson-layout">
-      <nav class="panel lesson-nav" aria-label="Шаги урока">
-        ${calcLesson.steps.map((item, i) => html`<button data-action="lesson-step" data-step="${i}" class="lesson-step ${i === lessonStep ? 'selected' : ''}" ${i === lessonStep ? 'aria-current="step"' : ''}><span>${String(i + 1).padStart(2, '0')}</span>${esc(item.title)}</button>`).join('')}
-      </nav>
-      <section class="panel lesson-body">
-        <div class="lesson-heading">
-          <span class="pill subtle"
-            >Шаг ${lessonStep + 1} из ${calcLesson.steps.length}</span
-          ><span>${esc(step.target)}</span>
-        </div>
-        <h2>${esc(step.title)}</h2>
-        <ol class="lesson-instructions">
-          ${step.instructions.map(item => html`<li>${esc(item)}</li>`).join('')}
-        </ol>
-        ${
-          step.formula
-            ? html`<pre
-                  class="lesson-formula"
-                ><code>${esc(step.formula)}</code></pre>
-                <p class="small-note">
-                  В английской версии: ИНДЕКС называется INDEX, ПОИСКПОЗ
-                  называется MATCH
-                </p>`
-            : ''
-        }
-        <p class="lesson-reason">${esc(step.why)}</p>
-        <div class="lesson-example table-scroll">
-          <table class="data-table" aria-label="Пример данных урока">
-            <thead>
-              <tr>
-                ${['Код', 'Товар', 'Категория'].map(name => html`<th>${name}</th>`).join('')}${lessonStep >= 3 ? '<th>Позиция</th>' : ''}${lessonStep >= 4 ? '<th>Ключ</th>' : ''}
-              </tr>
-            </thead>
-            <tbody>
-              ${rows
-                .map(
-                  row =>
-                    html`<tr>
-                      <td>${esc(row[0])}</td>
-                      <td>${esc(row[1])}</td>
-                      <td class="lesson-cell">${esc(row[2])}</td>
-                      ${lessonStep >= 3 ? html`<td>${calcLesson.categories.findIndex(category => category[1] === row[2]) + 1}</td>` : ''}${lessonStep >= 4 ? html`<td>${calcLesson.categories.find(category => category[1] === row[2])?.[0]}</td>` : ''}
-                    </tr>`,
-                )
-                .join('')}
-            </tbody>
-          </table>
-        </div>
-        ${lessonStep >= 2 ? html`<div class="lesson-dictionary"><b>Справочник «Категории»</b>${calcLesson.categories.map(([id, name]) => html`<span>${id}: ${esc(name)}</span>`).join('')}</div>` : ''}
-        <fieldset class="lesson-question">
-          <legend>${esc(step.question)}</legend>
-          <div class="actions">
-            ${step.options.map((option, i) => button('lesson-answer', esc(option), lessonAnswer === i ? 'primary' : 'secondary', `data-answer="${i}" aria-pressed="${lessonAnswer === i}"`)).join('')}
-          </div>
-          ${lessonAnswer !== null ? html`<p role="status">${lessonAnswer === step.answer ? 'Верно' : 'Пока нет'}. ${esc(step.explanation)}</p>` : ''}
-        </fieldset>
-        <div class="lesson-controls actions">
-          ${button('lesson-prev', 'Предыдущий шаг', 'secondary', lessonStep === 0 ? 'disabled' : '')}${button('lesson-next', 'Следующий шаг', 'primary', lessonStep === calcLesson.steps.length - 1 ? 'disabled' : '')}
-        </div>
-      </section>
-    </div> `;
-}
-
-function workbookView() {
-  return html`${heading('', 'Рабочая книга', '')}<label class="workbook-step"
-      >Шаг урока<select name="workbook-step">
-        ${calcLesson.steps.map((step, i) => html`<option value="${i}" ${i === lessonStep ? 'selected' : ''}>${i + 1}. ${esc(step.title)}</option>`).join('')}
-      </select></label
-    >
-    <section class="calc-launch">
-      <div class="calc-option" data-workbook-section="editor">
-        <h2>Редактор таблиц</h2>
-        <p>Учебная книга с ИНДЕКС и ПОИСКПОЗ, без установки LibreOffice</p>
-        ${window.desktop ? button('open-sheets', 'Открыть редактор таблиц', 'secondary') : '<p>Редактор запускается из desktop-приложения</p>'}
-        <p class="small-note">Сохраняй книгу в файл через меню «Файл»</p>
-      </div>
-      <div class="calc-option" data-workbook-section="work">
-        <h2>Выполнить самостоятельно</h2>
-        <p>
-          Одна рабочая книга на все шаги. Импортируй source.csv и скопируй
-          данные на лист «Практика». Заполняй справочник и формулы сам, сохраняй
-          книгу перед проверкой
-        </p>
-        <div class="actions">
-          ${window.desktop ? button('calc-work', 'Открыть мою книгу', 'primary', calcBusy ? 'disabled' : '') + button('calc-check-work', 'Проверить этот шаг', 'secondary', calcBusy ? 'disabled' : '') : '<p>Рабочая книга и проверка доступны в desktop-приложении</p>'}
-        </div>
-        <p class="small-note">
-          Можно сохранить как lesson.ods в той же папке. Для последнего шага
-          сохрани рядом products.csv и categories.csv, UTF-8, разделитель ;.
-          Исходный лист не меняй, рабочий лист сохраняй для проверки. На шагах с
-          формулами проверяются ИНДЕКС и ПОИСКПОЗ с обычными ссылками на ячейки
-        </p>
-      </div>
-      <div class="calc-option" data-workbook-section="examples">
-        <h2>Пример в LibreOffice Calc</h2>
-        <p>
-          Python открывает учебную копию с выделенной ячейкой и листом
-          «Подсказка». Каждый шаг независимый: свои изменения сохраняй отдельно,
-          они не переносятся в следующий шаг
-        </p>
-        <div class="actions">
-          ${window.desktop ? button('open-calc', calcBusy ? 'Открываем…' : 'Открыть шаг в Calc', 'primary', calcBusy ? 'disabled' : '') + button('check-calc', 'Проверить Python и Calc', 'secondary', calcBusy ? 'disabled' : '') : '<span class="small-note">Открытие Calc доступно в desktop-приложении, не в браузерном превью</span>'}${button('lesson-source', 'Скачать исходный CSV', 'secondary')}
-        </div>
-        <p class="small-note">
-          Нужны Python 3.9+ и LibreOffice Calc. Урок не устанавливает программы,
-          не управляет мышью и не меняет открытые документы. В режиме на время
-          подсказки недоступны
-        </p>
-      </div>
-    </section>
-    <p
-      class="calc-status"
-      role="status"
-      aria-live="polite"
-      ${calcMessage ? '' : 'hidden'}
-    >
-      ${esc(calcMessage)}
-    </p> `;
-}
-
-function heading(
-  eyebrow: string,
-  title: string,
-  description: string,
-  action = '',
-) {
-  return html`<div class="page-heading">
-    <div>
-      <div class="eyebrow">${eyebrow}</div>
-      <h1>${caption(title)}</h1>
-      <p>${caption(description)}</p>
-    </div>
-    ${action}
-  </div>`;
 }
 
 function home() {
@@ -1166,8 +1027,14 @@ function render() {
       quiz: quizView,
       practice,
       history,
-      lesson: lessonView,
-      workbook: workbookView,
+      lesson: () => renderCalcLesson(lessonStep, lessonAnswer),
+      workbook: () =>
+        renderWorkbookPage({
+          stepIndex: lessonStep,
+          isBusy: calcBusy,
+          message: calcMessage,
+          desktopAvailable: !!window.desktop,
+        }),
       database: () => '',
     }[state.view](),
   );
