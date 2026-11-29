@@ -7,7 +7,7 @@
   align-items: center;
   gap: 20px;
   padding: 0 20px;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   -webkit-app-region: drag;
   user-select: none;
@@ -44,7 +44,7 @@
   color: var(--text);
 }
 .chrome-button:disabled {
-  color: #b2bdca;
+  color: var(--muted);
   background: transparent;
 }
 .back-icon .icon {
@@ -58,9 +58,9 @@
   gap: 2px;
 }
 .window-modes .selected {
-  background: #fff;
+  background: var(--surface);
   color: var(--accent);
-  box-shadow: 0 1px 3px #dce3eb;
+  box-shadow: 0 1px 3px var(--border);
 }
 .window-title {
   display: flex;
@@ -326,9 +326,9 @@
   gap: 12px;
   height: 44px;
   padding: 4px;
-  border: 1px solid #dce3eb;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
 }
 .file-picker input {
   position: absolute;
@@ -339,21 +339,21 @@
   cursor: pointer;
 }
 .file-picker:focus-within {
-  border-color: #8aadd2;
-  background: #f7faff;
+  border-color: var(--focus);
+  background: var(--field-background);
 }
 .file-picker-button {
   flex-shrink: 0;
   padding: 6px 12px;
   line-height: 22px;
   border-radius: 6px;
-  background: #f1f4f9;
+  background: var(--surface-secondary);
 }
 .file-picker:hover .file-picker-button {
-  background: #eaf3ff;
+  background: var(--default);
 }
 [data-file-summary] {
-  color: #596b7e;
+  color: var(--muted);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -369,7 +369,7 @@
 .normalization-panel pre {
   overflow-x: auto;
   padding: 16px;
-  background: #f1f4f9;
+  background: var(--surface-secondary);
   border-radius: 12px;
 }
 .normalization-panel li {
@@ -385,7 +385,7 @@
   margin-top: 16px;
   padding: 16px;
   border-radius: 12px;
-  background: #f1f4f9;
+  background: var(--surface-secondary);
 }
 .normalization-panel h2,
 .environment-panel h2 {
@@ -408,10 +408,10 @@
   width: 100%;
   box-sizing: border-box;
   padding: 12px;
-  border: 1px solid #dce3eb;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
-  color: #22272b;
+  background: var(--surface);
+  color: var(--foreground);
   font: inherit;
   resize: vertical;
 }
@@ -426,7 +426,7 @@
 }
 .module-link:hover,
 .module-link[aria-current='page'] {
-  background: #edf5ff;
+  background: var(--default);
 }
 .database-content {
   min-width: 0;
@@ -453,10 +453,10 @@
     14px/1.6 ui-monospace,
     monospace;
   padding: 16px;
-  border: 1px solid #d7dfe8;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fafbfc;
-  color: #22272b;
+  background: var(--field-background);
+  color: var(--foreground);
 }
 .database-content fieldset {
   display: grid;
@@ -492,7 +492,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-top: 20px;
-  border-top: 1px solid #e2e7ed;
+  border-top: 1px solid var(--separator);
 }
 #database-download {
   justify-self: start;

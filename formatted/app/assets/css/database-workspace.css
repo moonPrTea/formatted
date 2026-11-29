@@ -8,23 +8,34 @@
   align-items: flex-start;
   flex-wrap: wrap;
 }
-.sql-about {
-  max-width: 34ch;
+#app .sql-about {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 32px;
+  height: 32px;
+  padding: 6px 12px;
   font-size: 13px;
   color: var(--muted);
 }
-.sql-about summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.sql-about summary svg {
+.sql-about svg {
   width: 16px;
   height: 16px;
 }
-.sql-about p {
-  margin: 12px 0 0;
+.sql-about-popover {
+  width: min(340px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--foreground);
+  background: var(--overlay);
+  box-shadow: var(--overlay-shadow);
+}
+.sql-about-popover .popover__dialog {
+  padding: 16px;
+}
+.sql-about-popover p {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
   line-height: 22px;
 }
 .sql-layout {
@@ -39,12 +50,14 @@
   gap: 4px;
   min-width: 0;
 }
-.sql-section-label,
-.sql-source,
-.sql-footer > span {
+.sql-section-label {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
+  font-weight: 450;
+}
+.sql-steps > .sql-section-label {
+  padding: 4px 12px 12px;
 }
 #app .sql-step {
   display: grid;
@@ -122,8 +135,9 @@
   font-size: 14px;
   line-height: 1.65;
 }
-.sql-task > * {
+.sql-goal {
   margin: 0;
+  color: var(--foreground);
 }
 .sql-tasks {
   display: grid;
@@ -139,6 +153,9 @@
   color: var(--muted);
   font-size: 12px;
 }
+.sql-hint {
+  margin: 0;
+}
 .sql-hint summary {
   width: fit-content;
   color: var(--muted);
@@ -148,6 +165,9 @@
   margin: 12px 0 0;
 }
 .sql-source {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 #app #database-sql {
@@ -205,6 +225,10 @@
   padding: 16px 0 0;
   border-top: 1px solid var(--separator);
 }
+.sql-footer > span {
+  color: var(--muted);
+  font-size: 12px;
+}
 @media (max-width: 1100px) {
   .sql-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -238,8 +262,5 @@
   .sql-footer > span {
     flex: 1;
     min-width: 100px;
-  }
-  .sql-about {
-    margin: 0;
   }
 }

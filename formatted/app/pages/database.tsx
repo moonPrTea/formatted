@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Button, Card, Label, Tabs, TextArea} from '@heroui/react';
+import {Button, Card, Label, Popover, Tabs, TextArea} from '@heroui/react';
 import {Check, Download, Info} from 'lucide-react';
 import {
   databaseSteps,
@@ -71,16 +71,20 @@ export function DatabaseWorkspace() {
           <h1>Базы данных</h1>
           <p>Практика PostgreSQL</p>
         </div>
-        <details className="sql-about">
-          <summary>
-            <Info />О практикуме
-          </summary>
-          <p>
-            Практикум на двух таблицах. Нормализация 12 таблиц остаётся
-            отдельным заданием. Выполняй SQL в pgAdmin: здесь сохраняются
-            черновики и проверяются ответы на вопросы.
-          </p>
-        </details>
+        <Popover>
+          <Button variant="ghost" className="sql-about" id="database-about">
+            <Info aria-hidden="true" />О практикуме
+          </Button>
+          <Popover.Content className="sql-about-popover" placement="bottom end">
+            <Popover.Dialog aria-label="О практикуме">
+              <p>
+                Практикум на двух таблицах. Нормализация 12 таблиц остаётся
+                отдельным заданием. Выполняй SQL в pgAdmin: здесь сохраняются
+                черновики и проверяются ответы на вопросы.
+              </p>
+            </Popover.Dialog>
+          </Popover.Content>
+        </Popover>
       </header>
       <div className="sql-layout">
         <nav

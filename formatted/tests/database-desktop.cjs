@@ -61,8 +61,13 @@ async function run() {
   await click('#database-next');
   await click('#database-prev');
   assert.equal(await js('document.querySelector("#database-sql").value'), sql);
+  await js('document.documentElement.dataset.testReload = "pending"');
   window.reload();
-  await wait(() => js('!!document.querySelector("#database-sql")'));
+  await wait(() =>
+    js(
+      '!document.documentElement.dataset.testReload && !!document.querySelector("#database-sql")',
+    ),
+  );
   assert.equal(await js('document.querySelector("#database-sql").value'), sql);
   assert.equal(
     await js('document.querySelector("[name=db-answer]:checked").value'),
@@ -78,6 +83,75 @@ async function run() {
   await click('#database-download');
   assert.equal(await downloaded, 'completed');
   assert.equal(await fs.readFile(download, 'utf8'), sql);
+  window.webContents.debugger.attach('1.3');
+  await window.webContents.debugger.sendCommand(
+    'Emulation.setFocusEmulationEnabled',
+    {enabled: true},
+  );
+  const key = async key => {
+    for (const type of ['keyDown', 'keyUp']) {
+      await window.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {
+        type,
+        key,
+        code: key === ' ' ? 'Space' : key,
+      });
+    }
+  };
+  const helpVisible = () =>
+    js('!!document.querySelector(".sql-about-popover")');
+  const editorBounds = () =>
+    js(`(() => {
+      const {x, y, width, height} = document.querySelector('#database-content').getBoundingClientRect();
+      return {x, y, width, height};
+    })()`);
+  for (const theme of ['light', 'dark']) {
+    await js(`localStorage.setItem('formatted.theme', '${theme}');
+      window.dispatchEvent(new StorageEvent('storage', {key: 'formatted.theme'}));`);
+    await js("document.querySelector('#database-about').focus()");
+    const before = await editorBounds();
+    await key('Enter');
+    await wait(helpVisible);
+    await js(`Promise.allSettled(document.querySelector('.sql-about-popover')
+      .getAnimations({subtree: true}).map(animation => animation.finished))`);
+    await wait(() =>
+      js('document.activeElement.closest(".sql-about-popover") !== null'),
+    );
+    assert.equal(
+      await js('document.activeElement.closest(".sql-about-popover") !== null'),
+      true,
+    );
+    assert.deepEqual(await editorBounds(), before);
+    assert.ok(
+      await js(`(() => {
+        const help = document.querySelector('.sql-about-popover');
+        const bounds = help.getBoundingClientRect();
+        return help.querySelector('[role=dialog]').getAttribute('aria-label') === 'О практикуме'
+          && bounds.left >= 0 && bounds.right <= innerWidth
+          && bounds.top >= 0 && bounds.bottom <= innerHeight;
+      })()`),
+    );
+    await key('Escape');
+    await wait(async () => !(await helpVisible()));
+    await wait(() => js('document.activeElement.id === "database-about"'));
+    await key(' ');
+    await wait(helpVisible);
+    await window.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {
+      type: 'mousePressed',
+      x: 2,
+      y: 300,
+      button: 'left',
+      clickCount: 1,
+    });
+    await window.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {
+      type: 'mouseReleased',
+      x: 2,
+      y: 300,
+      button: 'left',
+      clickCount: 1,
+    });
+    await wait(async () => !(await helpVisible()));
+  }
+  window.webContents.debugger.detach();
   for (const width of [1440, 1000, 900]) {
     window.setContentSize(width, 900);
     await js(
@@ -125,7 +199,7 @@ async function run() {
   }
   assert.deepEqual(errors, []);
   console.log(
-    'Database steps, feedback, persisted SQL, safe rendering, downloads and 3 widths passed:',
+    'Database steps, feedback, persisted SQL, safe rendering, downloads, keyboard help, themes and 3 widths passed:',
     directory,
   );
   app.exit(0);
