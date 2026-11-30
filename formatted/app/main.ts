@@ -8,12 +8,13 @@ import {
   html,
   escapeHtml as esc,
 } from '../../packages/ui/services/dom.js';
-import {
-  renderProgressPage,
-  renderProgressHistory,
-  formatProgressDate,
-} from './pages/progress.js';
+import {renderProgressPage, renderProgressHistory} from './pages/progress.js';
 import {renderQuizPage} from './pages/quiz.js';
+import {renderPracticePage} from './pages/practice.js';
+import {
+  renderConfigFields,
+  renderExportActions,
+} from './components/dataset-controls.js';
 import {renderIcon as icon} from './components/icon-markup.js';
 import {
   normalizationView,
@@ -34,7 +35,6 @@ import type {
   AiTheme,
   Config,
   Dataset,
-  PracticeSession,
   View,
 } from '../../packages/contracts/practice.js';
 import {enhanceNumbers} from '../../packages/ui/services/numbers.js';
@@ -44,12 +44,9 @@ import {
   closeSelectMenu,
 } from '../../packages/ui/services/select-menu.js';
 import {
-  domains,
   generateDataset,
   normalizeConfig,
   exportFiles,
-  gradeTasks,
-  checklist,
   sourceFiles,
 } from '../../packages/practice/src/generator.js';
 import {
@@ -162,106 +159,6 @@ function shell(content: string) {
 
 function home() {
   return '';
-}
-
-function configFields(config: Config, {duration = false} = {}) {
-  return html`<label
-      >Предметная область<select name="domain">
-        ${domains.map(d => html`<option value="${d.id}" ${config.domain === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}
-      </select></label
-    >
-    <div class="field-row">
-      <label
-        >Строк операций<input
-          name="size"
-          type="number"
-          min="20"
-          max="500"
-          value="${config.size}"
-          required /></label
-      ><label
-        >Сложность<select name="difficulty">
-          <option
-            value="basic"
-            ${config.difficulty === 'basic' ? 'selected' : ''}
-          >
-            Light
-          </option>
-          <option
-            value="medium"
-            ${config.difficulty === 'medium' ? 'selected' : ''}
-          >
-            Medium
-          </option>
-          <option
-            value="advanced"
-            ${config.difficulty === 'advanced' ? 'selected' : ''}
-          >
-            Hard
-          </option>
-        </select></label
-      >
-    </div>
-    <label
-      >Код для повторного открытия
-      <div class="seed-field">
-        <input
-          name="seed"
-          value="${esc(config.seed)}"
-          maxlength="40"
-          pattern="(?:[A-Za-z0-9_]|-)+"
-          required
-        /><button
-          type="button"
-          data-action="random-seed"
-          aria-label="Новый случайный код"
-          title="Новый случайный код"
-        >
-          ${icon('shuffle')}
-        </button>
-      </div></label
-    ><label
-      >Формат набора<select name="generatorVersion">
-        <option value="2" ${config.generatorVersion !== 1 ? 'selected' : ''}>
-          3 CSV, цель 12 таблиц
-        </option>
-        <option value="1" ${config.generatorVersion === 1 ? 'selected' : ''}>
-          Старый вариант, 1 CSV
-        </option>
-      </select></label
-    >${
-      duration
-        ? '<label>Лимит времени, минут<input name="minutes" type="number" min="1" max="240" value="45" required></label>'
-        : html`<label
-            >Разделитель CSV<select name="delimiter">
-              <option value=";" ${state.delimiter === ';' ? 'selected' : ''}>
-                Точка с запятой ;
-              </option>
-              <option value="," ${state.delimiter === ',' ? 'selected' : ''}>
-                Запятая ,
-              </option>
-            </select></label
-          >`
-    }`;
-}
-
-function exportButtons(dataset: Dataset) {
-  return window.desktop
-    ? button('export', `${icon('download')} Сохранить набор`, 'primary')
-    : html`<div class="actions">
-        ${sourceFiles(dataset)
-          .map(source =>
-            button(
-              'download',
-              `${icon('download')} ${esc(source.name)}`,
-              'primary',
-              `data-file="${source.name}"`,
-            ),
-          )
-          .join(
-            '',
-          )}${button('download', 'Задание', 'secondary', 'data-file="assignment.md"')}${button('download', 'Параметры', 'ghost', 'data-file="variant.json"')}
-      </div>`;
 }
 
 let csvPage = 0;
@@ -386,7 +283,7 @@ function generator() {
           <h2>Параметры варианта</h2>
         </div>
         <form id="generator-form">
-          ${configFields(state.config)}
+          ${renderConfigFields(state.config, state.delimiter)}
           <div class="generator-submit">
             <button
               type="submit"
@@ -427,7 +324,7 @@ function generator() {
               >${sourceFiles(data).length} CSV + задание + параметры<br /><small
                 >Без готовой схемы и ответов</small
               ></span
-            >${exportButtons(data)}
+            >${renderExportActions(data, !!window.desktop)}
           </div>
         </section>
         <section class="panel">
@@ -608,188 +505,6 @@ async function proposeTheme() {
   }
 }
 
-function practice() {
-  const session = state.session;
-  if (!session)
-    return html`${heading('САМОСТОЯТЕЛЬНЫЙ РЕЖИМ', 'Практика на время', 'Тренируй первую часть: три исходных CSV и 12 связанных таблиц')}
-      <div class="practice-setup">
-        <section class="panel">
-          <div class="panel-title">
-            ${icon('clock')}
-            <h2>Новая попытка</h2>
-          </div>
-          <form id="practice-form">
-            ${configFields(state.config, {duration: true})}<button
-              class="button primary full"
-              type="submit"
-            >
-              Запустить таймер
-            </button>
-          </form>
-          <p class="small-note">
-            Таймер продолжает идти после закрытия приложения и во время сна.
-            Паузы нет.
-          </p>
-        </section>
-        <details class="practice-guide">
-          <summary>Как проходит попытка</summary>
-          <ol>
-            <li>
-              <strong>Забери исходники</strong>
-              <p>Сохрани CSV и условия, открой данные в LibreOffice Calc</p>
-            </li>
-            <li>
-              <strong>Нормализуй самостоятельно</strong>
-              <p>
-                Для нового формата выдели 12 таблиц, назначь PK и FK, сохрани
-                .ods и отдельные CSV
-              </p>
-            </li>
-            <li>
-              <strong>Выполни выборки</strong>
-              <p>Введи три числовых ответа и пройди чек-лист</p>
-            </li>
-            <li>
-              <strong>Разбери результат</strong>
-              <p>
-                Ответы откроются после завершения. Схему оцениваешь
-                самостоятельно
-              </p>
-            </li>
-          </ol>
-        </details>
-      </div>`;
-  const data = generateDataset(session.config);
-  if (session.status !== 'running') return report(session, data);
-  return html`${heading('ПОПЫТКА В ПРОЦЕССЕ', data.domain.name, `Вариант ${esc(session.config.seed)}, ${session.config.size} строк, работа в Calc`, html`<div class="big-timer">${icon('clock')}<span data-clock>${formatTime(remainingMs(session))}</span></div>`)}<progress
-      class="session-progress"
-      max="${session.minutes * 60000}"
-      value="${remainingMs(session)}"
-      data-time-progress
-    ></progress>
-    <div class="practice-active">
-      <div>
-        <section class="panel">
-          <div class="panel-title">
-            <h2>01. Исходники и условия</h2>
-            ${exportButtons(data)}
-          </div>
-          <p>${esc(data.domain.description)}</p>
-          <ul class="rules-list">
-            ${sourceFiles(data)
-              .map(
-                source =>
-                  html`<li>
-                    ${source.name}: ${source.rows.length} строк, ${source.grain}
-                  </li>`,
-              )
-              .join('')}
-          </ul>
-          <ul class="rules-list">
-            ${data.rules.map(rule => html`<li>${esc(rule)}</li>`).join('')}
-          </ul>
-          <div class="small-note">
-            ${session.exported ? 'Набор сохранён. Работай в отдельной книге, не меняй исходный CSV.' : 'Сначала сохрани набор. В нём нет готового решения.'}
-          </div>
-        </section>
-        <section class="panel">
-          <h2>02. Результаты выборок</h2>
-          <p class="muted">Ответы проверятся только после завершения</p>
-          <div class="task-inputs">
-            ${data.tasks
-              .map(
-                (task, i) =>
-                  html`<label class="task-input"
-                    ><span><b>${i + 1}.</b> ${esc(task.prompt)}</span
-                    ><input
-                      type="text"
-                      inputmode="numeric"
-                      pattern="[0-9]+"
-                      data-answer="${task.id}"
-                      value="${esc(session.answers[task.id] ?? '')}"
-                      placeholder="Целое число"
-                      aria-label="Ответ на задание ${i + 1}"
-                  /></label>`,
-              )
-              .join('')}
-          </div>
-        </section>
-      </div>
-      <aside class="panel checklist-panel">
-        <span class="eyebrow">САМОПРОВЕРКА</span>
-        <h2>03. Нормализация</h2>
-        <p>Отметь только то, что действительно сделал</p>
-        ${checklist.map((text, i) => html`<label class="check-item"><input type="checkbox" data-check="${i}" ${session.checks.includes(i) ? 'checked' : ''} /><span>${text}</span></label>`).join('')}
-        <div class="notice">
-          Это твоя самооценка. Приложение не проверяет структуру созданных
-          таблиц
-        </div>
-        ${button('finish', 'Завершить попытку', 'primary full')}<small
-          >Можно завершить раньше таймера</small
-        >
-      </aside>
-    </div>`;
-}
-
-function report(session: PracticeSession, data: Dataset) {
-  const grades = gradeTasks(data, session.answers);
-  const score = grades.filter(g => g.correct).length;
-  const status = {
-    running: 'Попытка идёт',
-    submitted: 'Попытка завершена',
-    expired: 'Время вышло',
-    interrupted: 'Попытка прервана',
-  }[session.status];
-  return html`${heading('РАЗБОР ПРАКТИКИ', status, `${data.domain.name}, ${esc(session.config.seed)}, ${formatProgressDate(session.startedAt)}`, button('new-session', 'Новая попытка', 'primary'))}
-    <div class="report-stats">
-      <div class="panel">
-        <span class="eyebrow">ВЫБОРКИ</span
-        ><strong>${score}<small> / 3</small></strong>
-        <p>Верных числовых ответов</p>
-      </div>
-      <div class="panel">
-        <span class="eyebrow">ВРЕМЯ</span
-        ><strong>${formatTime(session.finishedAt! - session.startedAt)}</strong>
-        <p>Из ${session.minutes} минут</p>
-      </div>
-      <div class="panel">
-        <span class="eyebrow">САМОПРОВЕРКА</span
-        ><strong>${session.checks.length}<small> / 4</small></strong>
-        <p>Отмечено тобой, не проверено автоматически</p>
-      </div>
-    </div>
-    <div class="review-list">
-      ${grades
-        .map(
-          (g, i) =>
-            html`<section class="panel review-item">
-              ${icon(g.correct ? 'check' : 'close', g.correct ? 'green-text' : 'orange-text')}
-              <div>
-                <span class="eyebrow">ЗАДАНИЕ ${i + 1}</span>
-                <h3>${esc(g.prompt)}</h3>
-                <div class="answer-comparison">
-                  <span
-                    >Твой ответ <b>${esc(g.submitted || 'Не указан')}</b></span
-                  ><span>Верный ответ <b>${g.answer}</b></span>
-                </div>
-                <p>${g.explanation}</p>
-              </div>
-            </section>`,
-        )
-        .join('')}
-    </div>
-    ${normalizationView(data)}
-    <section class="panel reflection">
-      <h2>Объясни своё решение</h2>
-      ${data.questions.map(q => html`<p>${esc(q)}</p>`).join('')}
-      <div class="notice">
-        Результат выборок не доказывает правильность нормализации. Открой свою
-        .ods, проверь PK/FK и объясни зависимости. Официальные экзаменационные
-        баллы не рассчитываются
-      </div>
-    </section>`;
-}
-
 let stopObserving: (() => void) | undefined;
 
 function render() {
@@ -811,7 +526,7 @@ function render() {
       home,
       generator,
       quiz: () => renderQuizPage(state.quiz),
-      practice,
+      practice: () => renderPracticePage(state, !!window.desktop),
       history: () => renderProgressPage(state),
       lesson: () => renderCalcLesson(lessonStep, lessonAnswer),
       workbook: () =>

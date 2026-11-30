@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readdir, readFile} from 'node:fs/promises';
+import {renderConfigFields} from '../build/formatted/app/components/dataset-controls.js';
+import {normalizeConfig} from '../build/packages/practice/src/generator.js';
 
 async function sourceFiles(directory) {
   const entries = await readdir(directory, {withFileTypes: true});
@@ -36,7 +38,7 @@ test('Application text does not contain middle-dot separators', async () => {
 });
 
 test('Difficulty choices use only Light, Medium and Hard labels', async () => {
-  const source = await readFile('formatted/app/main.ts', 'utf8');
+  const source = renderConfigFields(normalizeConfig(), ';');
   const select = source.match(/<select name="difficulty">([\s\S]*?)<\/select>/);
   assert.ok(select, 'difficulty selector exists');
   const options = [
